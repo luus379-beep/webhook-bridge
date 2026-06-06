@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Webhook Bridge — Painel</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #0f0f1a;
+      color: #c9d1e0;
+      min-height: 100vh;
+      padding: 24px 16px;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #e2e8f0;
+      margin-bottom: 24px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    h1 span.dot {
+      display: inline-block;
+      width: 10px; height: 10px;
+      background: #4ade80;
+      border-radius: 50%;
+      box-shadow: 0 0 8px #4ade80;
+    }
+
+    h2 {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 14px;
+    }
+
+    /* Cards */
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 16px;
+      margin-bottom: 36px;
+    }
+    .card {
+      background: #1a1a2e;
+      border: 1px solid #2d2d4a;
+      border-radius: 12px;
+      padding: 20px 24px;
+    }
+    .card .label {
+      font-size: 0.75rem;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 8px;
+    }
+    .card .value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: #e2e8f0;
+    }
+    .card .value.green { color: #4ade80; }
+    .card .value.blue  { color: #60a5fa; }
+    .card .value.amber { color: #fbbf24; }
+    .card .value.purple{ color: #a78bfa; }
+
+    /* Seções */
+    section { margin-bottom: 40px; }
+
+    /* Tabelas */
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 12px;
+      border: 1px solid #2d2d4a;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    thead {
+      background: #16162a;
+    }
+    thead th {
+      padding: 12px 16px;
+      text-align: left;
+      color: #64748b;
+      font-weight: 600;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      white-space: nowrap;
+    }
+    tbody tr {
+      border-top: 1px solid #1e1e35;
+      transition: background 0.15s;
+    }
+    tbody tr:hover {
+      background: #1e1e35;
+    }
+    tbody td {
+      padding: 11px 16px;
+      color: #c9d1e0;
+      white-space: nowrap;
+      max-width: 220px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+    .badge-sim   { background: #14532d; color: #4ade80; }
+    .badge-nao   { background: #1e1b4b; color: #818cf8; }
+    .badge-erro  { background: #450a0a; color: #f87171; }
+    .badge-pend  { background: #27272a; color: #a1a1aa; }
+
+    .empty {
+      text-align: center;
+      padding: 40px;
+      color: #475569;
+      font-size: 0.9rem;
+    }
+
+    footer {
+      text-align: center;
+      color: #334155;
+      font-size: 0.75rem;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+
+<h1><span class="dot"></span> Webhook Bridge — Painel de Rastreamento</h1>
+
+<!-- Cards de resumo -->
+<div class="cards">
+  <div class="card">
+    <div class="label">Leads recebidos</div>
+    <div class="value blue">{{ total_leads }}</div>
+  </div>
+  <div class="card">
+    <div class="label">Conversões</div>
+    <div class="value green">{{ total_conversoes }}</div>
+  </div>
+  <div class="card">
+    <div class="label">Taxa de conversão</div>
+    <div class="value amber">{{ taxa }}%</div>
+  </div>
+  <div class="card">
+    <div class="label">Receita total</div>
+    <div class="value purple">R$ {{ "%.2f"|format(receita_total) }}</div>
+  </div>
+</div>
+
+<!-- Tabela de Leads -->
+<section>
+  <h2>Leads recentes (últimos 50)</h2>
+  <div class="table-wrap">
+    {% if leads %}
+    <table>
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Nome</th>
+          <th>Telefone</th>
+          <th>Campanha</th>
+          <th>UTM Source</th>
+          <th>Click ID</th>
+          <th>Tipo</th>
+          <th>Convertido</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for lead in leads %}
+        <tr>
+          <td title="{{ lead.criado_em }}">
+            {{ lead.criado_em.strftime('%d/%m/%Y %H:%M') if lead.criado_em else '—' }}
+          </td>
+          <td title="{{ lead.nome }}">{{ lead.nome or '—' }}</td>
+          <td>{{ lead.telefone or '—' }}</td>
+          <td title="{{ lead.utm_campaign }}">{{ lead.utm_campaign or '—' }}</td>
+          <td>{{ lead.utm_source or '—' }}</td>
+          <td title="{{ lead.click_id }}">
+            {{ lead.click_id[:20] ~ '…' if lead.click_id and lead.click_id|length > 20 else (lead.click_id or '—') }}
+          </td>
+          <td>{{ lead.click_id_type or '—' }}</td>
+          <td>
+            {% if lead.convertido %}
+              <span class="badge badge-sim">Sim</span>
+            {% else %}
+              <span class="badge badge-nao">Não</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty">Nenhum lead recebido ainda.</div>
+    {% endif %}
+  </div>
+</section>
+
+<!-- Tabela de Conversões -->
+<section>
+  <h2>Conversões recentes (últimas 50)</h2>
+  <div class="table-wrap">
+    {% if conversoes_com_nome %}
+    <table>
+      <thead>
+        <tr>
+          <th>Data</th>
+          <th>Nome</th>
+          <th>Telefone</th>
+          <th>Valor</th>
+          <th>Transaction ID</th>
+          <th>UTMify</th>
+          <th>Detalhe</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for conv, nome in conversoes_com_nome %}
+        <tr>
+          <td title="{{ conv.criado_em }}">
+            {{ conv.criado_em.strftime('%d/%m/%Y %H:%M') if conv.criado_em else '—' }}
+          </td>
+          <td title="{{ nome }}">{{ nome or '—' }}</td>
+          <td>{{ conv.telefone or '—' }}</td>
+          <td>R$ {{ "%.2f"|format(conv.valor) if conv.valor else '0,00' }}</td>
+          <td title="{{ conv.transaction_id }}">
+            {{ conv.transaction_id[:20] ~ '…' if conv.transaction_id and conv.transaction_id|length > 20 else (conv.transaction_id or '—') }}
+          </td>
+          <td>
+            {% if conv.utmify_enviado %}
+              <span class="badge badge-sim">Enviado</span>
+            {% elif conv.utmify_erro %}
+              <span class="badge badge-erro">Erro</span>
+            {% else %}
+              <span class="badge badge-pend">Pendente</span>
+            {% endif %}
+          </td>
+          <td title="{{ conv.utmify_erro or conv.utmify_resposta or '' }}">
+            {% if conv.utmify_erro %}
+              {{ conv.utmify_erro[:40] ~ '…' if conv.utmify_erro|length > 40 else conv.utmify_erro }}
+            {% elif conv.utmify_enviado %}
+              OK
+            {% else %}
+              —
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div class="empty">Nenhuma conversão registrada ainda.</div>
+    {% endif %}
+  </div>
+</section>
+
+<footer>Webhook Bridge &mdash; atualizado em {{ now if now else '' }}</footer>
+
+</body>
+</html>
